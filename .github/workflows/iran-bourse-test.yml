@@ -1,0 +1,46 @@
+
+name: Iran Bourse Connectivity Test
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  connectivity:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v7
+
+      - name: Install project
+        run: uv sync --locked --no-dev
+
+      - name: Test TSETMC and Codal
+        shell: bash
+        run: |
+          set +e
+          uv run iran-bourse-mcp doctor 2>&1 | tee doctor.txt
+          status=${PIPESTATUS[0]}
+          if [ "$status" -eq 0 ]; then
+            uv run iran-bourse-mcp call quote symbol=فولاد --compact 2>&1 | tee quote.json
+          fi
+          echo "doctor_status=$status" > summary.txt
+          exit 0
+
+      - name: Save test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: iran-bourse-test-results
+          path: |
+            doctor.txt
+            quote.json
+            summary.txt
+          if-no-files-found: warn
